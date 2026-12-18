@@ -13,7 +13,7 @@ test("dashboard sender receives only allowlisted local records and settings", as
   const sender = { id: "test", url: "chrome-extension://test/dashboard.html" };
   const response = await send({ type: "DASHBOARD_STATS" }, sender);
   assert.equal(response.ok, true); assert.equal(response.data.accounts.find(row => row.site === "xingchi").label, "账号 1");
-  assert.deepEqual(Object.keys(response.settings).sort(), ["apikeyEnabled","apikeyTime","apifuliEnabled","apifuliTime","chatflowsEnabled","chatflowsTime","enabled","freeggEnabled","freeggTime","omniaiEnabled","omniaiTime","openmindsEnabled","openmindsTime","qingxiangEnabled","qingxiangTime","time","timeZone","xingchiEnabled","xingchiTime"].sort());
+  assert.deepEqual(Object.keys(response.settings).sort(), ["apikeyEnabled","apikeyTime","apifuliEnabled","apifuliTime","chatflowsEnabled","chatflowsTime","enabled","freeggEnabled","freeggTime","jarvisEnabled","jarvisTime","omniaiEnabled","omniaiTime","openmindsEnabled","openmindsTime","qingxiangEnabled","qingxiangTime","time","timeZone","xingchiEnabled","xingchiTime"].sort());
   const text = JSON.stringify(response);
   for (const secret of ["private-id","private@example.com","private-user","private-token","state-secret","private-log","must-not-leak"]) assert.equal(text.includes(secret), false);
   assert.deepEqual(await send({ type: "DASHBOARD_STATS" }, { ...sender, url: "chrome-extension://test/popup.html", tab: { id: 2 } }), {});

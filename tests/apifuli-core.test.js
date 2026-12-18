@@ -14,9 +14,10 @@ test("APIFuli runs after Qingxiang at its own Beijing time and skips confirmed d
   assert.equal(settings.apifuliTime, "08:05");
   assert.equal(dailyTaskDue(settings, {}, "apifuli", Date.parse("2026-12-07T00:04:00Z")), false);
   assert.equal(dailyTaskDue(settings, {}, "apifuli", now), true);
-  assert.deepEqual(pendingTaskSequence(settings, {}, now).slice(-3), ["qingxiang", "apifuli", "openminds"]);
-  assert.equal(nextDueTask(settings, completedOthers, now), "apifuli");
+  const priorityQueue = pendingTaskSequence(settings, {}, now);
+  assert.deepEqual(priorityQueue.slice(0, 3), ["xingchi", "apifuli", "omniai"]);
   assert.deepEqual(pendingTaskSequence(settings, completedOthers, now), ["apifuli"]);
+  assert.equal(nextDueTask(settings, completedOthers, now), "apifuli");
   assert.deepEqual(pendingTaskSequence(settings, { ...completedOthers, apifuliLastSuccessDay: "2026-12-07" }, now), []);
   for (const state of [{ apifuliRetryAt: now + 1 }, { apifuliBlockedDay: "2026-12-07" },
     { apifuliAttemptDay: "2026-12-07", apifuliAutomaticAttempts: 3 }]) {

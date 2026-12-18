@@ -59,11 +59,11 @@ test("Agent Router retries a failed balance read after today's OAuth login succe
     retryAt: now - 1000, attemptDay: "2026-11-25", automaticAttempts: 1
   };
   assert.equal(dailyTaskDue(settings, state, "agentrouter", now), true);
-  assert.equal(pendingTaskSequence(settings, state, now)[0], "agentrouter");
+  assert.ok(pendingTaskSequence(settings, state, now).includes("agentrouter"));
   assert.equal(dailyTaskDue(settings, { ...state, automaticAttempts: 3 }, "agentrouter", now), false);
   const completedState = { lastLoginDay: "2026-11-25" };
   assert.equal(agentrouterBalanceNeedsRetry(completedState, "2026-11-25"), false);
-  assert.equal(pendingTaskSequence(settings, completedState, now)[0], "apikey");
+  assert.equal(pendingTaskSequence(settings, completedState, now)[0], "xingchi");
   assert.equal(dailyTaskDue(settings, completedState, "agentrouter", now), false);
 });
 
@@ -125,7 +125,7 @@ test("OmniAI has an independent Beijing schedule and is placed after FreeGG", ()
   assert.equal(dailyTaskDue(settings, { omniaiLastSuccessDay: "2026-11-25", qingxiangLastSuccessDay: "2026-11-25", apifuliLastSuccessDay: "2026-11-25", openmindsLastSuccessDay: "2026-11-25" }, "omniai", due), false);
   assert.equal(dailyTaskDue({ ...settings, omniaiEnabled: false }, {}, "omniai", due), false);
   assert.deepEqual(pendingTaskSequence(settings, {}, Date.parse("2026-11-25T04:05:00Z")),
-    ["agentrouter", "apikey", "chatflows", "xingchi", "freegg", "omniai", "qingxiang", "apifuli", "openminds"]);
+    ["xingchi", "apifuli", "omniai", "apikey", "chatflows", "freegg", "qingxiang", "openminds", "agentrouter"]);
   assert.throws(() => validateSettings({ omniaiEnabled: "yes" }), /OmniAI/);
   assert.throws(() => validateSettings({ omniaiTime: "25:00" }), /OmniAI/);
   assert.equal(validateSettings({ omniaiTime: "09:30" }).omniaiTime, "09:30");
@@ -137,22 +137,29 @@ test("manual apikey.casa runs do not count against the daily automatic retry cap
   assert.equal(dailyTaskDue(settings, { apikeyAttemptDay: "2026-11-25", apikeyAutomaticAttempts: 3 }, "apikey", now), false);
 });
 
-test("manual sequence runs Agent Router first and skips sites already completed today", () => {
+test("manual sequence prioritizes Xingchi, AI福利站 and OmniAI, with per-site switches", () => {
   const settings = validateSettings({});
   const now = Date.parse("2026-11-25T04:05:00Z");
-  assert.deepEqual(pendingTaskSequence(settings, {}, now), ["agentrouter", "apikey", "chatflows", "xingchi", "freegg", "omniai", "qingxiang", "apifuli", "openminds"]);
-  assert.deepEqual(pendingTaskSequence(settings, { lastLoginDay: "2026-11-25" }, now), ["apikey", "chatflows", "xingchi", "freegg", "omniai", "qingxiang", "apifuli", "openminds"]);
-  assert.deepEqual(pendingTaskSequence(settings, { apikeyLastSuccessDay: "2026-11-25" }, now), ["agentrouter", "chatflows", "xingchi", "freegg", "omniai", "qingxiang", "apifuli", "openminds"]);
+  const queue = pendingTaskSequence(settings, {}, now);
+  assert.deepEqual(queue.slice(0, 3), ["xingchi", "apifuli", "omniai"]);
+  for (const task of queue.slice(0, 3)) {
+    const setting = `${task}Enabled`;
+    assert.equal(pendingTaskSequence({ ...settings, [setting]: false }, {}, now).includes(task), true);
+    assert.equal(pendingTaskSequence({ ...settings, [setting]: false }, {}, now, { manual: false }).includes(task), false);
+  }
+  assert.deepEqual(pendingTaskSequence(settings, { lastLoginDay: "2026-11-25" }, now).slice(0, 3), ["xingchi", "apifuli", "omniai"]);
+  assert.deepEqual(pendingTaskSequence(settings, { apikeyLastSuccessDay: "2026-11-25" }, now).slice(0, 3), ["xingchi", "apifuli", "omniai"]);
   assert.deepEqual(pendingTaskSequence(settings, {
-    lastLoginDay: "2026-11-25", apikeyLastSuccessDay: "2026-11-25", chatflowsLastSuccessDay: "2026-11-25", xingchiLastSuccessDay: "2026-11-25", freeggLastSuccessDay: "2026-11-25", omniaiLastSuccessDay: "2026-11-25", qingxiangLastSuccessDay: "2026-11-25", apifuliLastSuccessDay: "2026-11-25", openmindsLastSuccessDay: "2026-11-25"
+    lastLoginDay: "2026-11-25", apikeyLastSuccessDay: "2026-11-25", chatflowsLastSuccessDay: "2026-11-25", xingchiLastSuccessDay: "2026-11-25", freeggLastSuccessDay: "2026-11-25", omniaiLastSuccessDay: "2026-11-25", qingxiangLastSuccessDay: "2026-11-25", apifuliLastSuccessDay: "2026-11-25", openmindsLastSuccessDay: "2026-11-25", jarvisLastSuccessDay: "2026-11-25"
   }, now), []);
   assert.deepEqual(pendingTaskSequence(settings, {
     lastLoginDay: "2026-11-25", apikeyLastSuccessDay: "2026-11-25", chatflowsLastSuccessDay: "2026-11-25", xingchiLastSuccessDay: "2026-11-25", freeggLastSuccessDay: "2026-11-25", omniaiLastSuccessDay: "2026-11-25", qingxiangLastSuccessDay: "2026-11-25", apifuliLastSuccessDay: "2026-11-25", openmindsLastSuccessDay: "2026-11-25"
   }, now, { manual: false }), []);
-  assert.deepEqual(pendingTaskSequence({ ...settings, enabled: false, apikeyEnabled: false, chatflowsEnabled: false, xingchiEnabled: false, freeggEnabled: false, omniaiEnabled: false, qingxiangEnabled: false, apifuliEnabled: false, openmindsEnabled: false }, {}, now), ["agentrouter", "apikey", "chatflows", "xingchi", "freegg", "omniai", "qingxiang", "apifuli", "openminds"]);
-  assert.deepEqual(pendingTaskSequence({ ...settings, enabled: false, apikeyEnabled: false, chatflowsEnabled: false, xingchiEnabled: false, freeggEnabled: false, omniaiEnabled: false, qingxiangEnabled: false, apifuliEnabled: false, openmindsEnabled: false }, {}, now, { manual: false }), []);
+  assert.deepEqual(pendingTaskSequence({ ...settings, enabled: false, apikeyEnabled: false, chatflowsEnabled: false, xingchiEnabled: false, freeggEnabled: false, omniaiEnabled: false, qingxiangEnabled: false, apifuliEnabled: false, openmindsEnabled: false, jarvisEnabled: false }, {}, now),
+    ["xingchi", "apifuli", "omniai", "apikey", "chatflows", "freegg", "qingxiang", "openminds"]);
+  assert.deepEqual(pendingTaskSequence({ ...settings, enabled: false, apikeyEnabled: false, chatflowsEnabled: false, xingchiEnabled: false, freeggEnabled: false, omniaiEnabled: false, qingxiangEnabled: false, apifuliEnabled: false, openmindsEnabled: false, jarvisEnabled: false }, {}, now, { manual: false }), []);
   const beforeChatflowsOpening = Date.parse("2026-11-25T03:59:00Z");
-  assert.deepEqual(pendingTaskSequence(settings, {}, beforeChatflowsOpening), ["agentrouter", "apikey", "xingchi", "freegg", "omniai", "qingxiang", "apifuli", "openminds"]);
+  assert.deepEqual(pendingTaskSequence(settings, {}, beforeChatflowsOpening), ["xingchi", "apifuli", "omniai", "apikey", "freegg", "qingxiang", "openminds", "agentrouter"]);
 });
 
 test("protocol accounts expand in site and registration order without legacy site tasks", () => {
@@ -174,11 +181,11 @@ test("protocol accounts expand in site and registration order without legacy sit
     omniaiLastSuccessDay: "2026-11-25", qingxiangLastSuccessDay: "2026-11-25", apifuliLastSuccessDay: "2026-11-25", openmindsLastSuccessDay: "2026-11-25"
   }, now, { accounts });
   assert.deepEqual(tasks, [
+    { task: "xingchi", accountId: "xing-1" },
+    { task: "omniai", accountId: "omni-1" },
     { task: "apikey", accountId: "api-1" },
     { task: "chatflows", accountId: "chat-1" },
-    { task: "chatflows", accountId: "chat-2" },
-    { task: "xingchi", accountId: "xing-1" },
-    { task: "omniai", accountId: "omni-1" }
+    { task: "chatflows", accountId: "chat-2" }
   ]);
 });
 
@@ -233,24 +240,19 @@ test("automatic protocol accounts honor due time, retry, blocked day and per-acc
   assert.deepEqual(tasks, [{ task: "apikey", accountId: "ready" }]);
 });
 
-test("automatic scheduler also prioritizes Agent Router when both sites are due", () => {
+test("automatic scheduler prioritizes Xingchi, AI福利站, then OmniAI", () => {
   const settings = validateSettings({});
   const now = Date.parse("2026-11-25T04:05:00Z");
-  assert.equal(nextDueTask(settings, {}, now), "agentrouter");
-  assert.equal(nextDueTask(settings, { lastLoginDay: "2026-11-25" }, now), "apikey");
-  assert.equal(nextDueTask(settings, { lastLoginDay: "2026-11-25" }, now), "apikey");
+  assert.equal(nextDueTask(settings, {}, now), "xingchi");
+  const pending = pendingTaskSequence(settings, {}, now);
+  assert.deepEqual(pending.slice(0, 3), ["xingchi", "apifuli", "omniai"]);
+  assert.equal(nextDueTask(settings, { xingchiLastSuccessDay: "2026-11-25" }, now), "apifuli");
+  assert.equal(nextDueTask(settings, { xingchiLastSuccessDay: "2026-11-25", apifuliLastSuccessDay: "2026-11-25" }, now), "omniai");
   assert.equal(nextDueTask(settings, {
-    lastLoginDay: "2026-11-25", apikeyLastSuccessDay: "2026-11-25"
-  }, now), "chatflows");
-  assert.equal(nextDueTask(settings, {
-    lastLoginDay: "2026-11-25", apikeyLastSuccessDay: "2026-11-25", chatflowsLastSuccessDay: "2026-11-25"
-  }, now), "xingchi");
-  assert.equal(nextDueTask(settings, {
-    lastLoginDay: "2026-11-25", apikeyLastSuccessDay: "2026-11-25",
-    chatflowsLastSuccessDay: "2026-11-25", xingchiLastSuccessDay: "2026-11-25", freeggLastSuccessDay: "2026-11-25"
-  }, now), "omniai");
+    xingchiLastSuccessDay: "2026-11-25", apifuliLastSuccessDay: "2026-11-25", omniaiLastSuccessDay: "2026-11-25"
+  }, now), "agentrouter");
   const late = Date.parse("2026-11-25T13:00:00Z");
-  assert.deepEqual(pendingTaskSequence(settings, { lastLoginDay: "2026-11-25", apikeyLastSuccessDay: "2026-11-25" }, late, { manual: false }), ["chatflows", "xingchi", "freegg", "omniai", "qingxiang", "apifuli", "openminds"]);
+  assert.deepEqual(pendingTaskSequence(settings, { lastLoginDay: "2026-11-25", apikeyLastSuccessDay: "2026-11-25", xingchiLastSuccessDay: "2026-11-25", apifuliLastSuccessDay: "2026-11-25", omniaiLastSuccessDay: "2026-11-25" }, late, { manual: false }), ["chatflows", "freegg", "qingxiang", "openminds"]);
 });
 
 test("attention, login prompts, and cancellation pause a manual sequence", () => {

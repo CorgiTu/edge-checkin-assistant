@@ -23,7 +23,7 @@ async function loadThemeMode() {
   }
 }
 const taskNames = {
-  agentrouter: "Agent Router", apikey: "apikey.casa", chatflows: "ChatflowsAI", xingchi: "星驰 API", freegg: "FreeGG", omniai: "OmniAI", qingxiang: "轻享站", apifuli: "AI福利站", openminds: "OpenMinds"
+  agentrouter: "Agent Router", apikey: "apikey.casa", chatflows: "ChatflowsAI", xingchi: "星驰 API", freegg: "FreeGG", omniai: "OmniAI", qingxiang: "轻享站", apifuli: "AI福利站", openminds: "OpenMinds", jarvis: "JarvisAI.to"
 };
 const accountSites = ["apikey", "chatflows", "xingchi", "freegg", "omniai", "qingxiang", "apifuli", "openminds"];
 const balanceSites = ["apikey", "xingchi", "freegg", "qingxiang", "apifuli", "openminds"];
@@ -605,9 +605,11 @@ async function render() {
     $("apifuliTime").value = settings.apifuliTime;
     $("openmindsEnabled").checked = settings.openmindsEnabled;
     $("openmindsTime").value = settings.openmindsTime;
+    $("jarvis-enabled").checked = settings.jarvisEnabled;
+    $("jarvis-time").value = settings.jarvisTime;
   }
   const scheduleTimeZone = settings.enabled ? settings.timeZone : BEIJING_TIME_ZONE;
-  $("next-run").textContent = settings.enabled || settings.apikeyEnabled || settings.chatflowsEnabled || settings.xingchiEnabled || settings.freeggEnabled || settings.omniaiEnabled || settings.qingxiangEnabled || settings.apifuliEnabled || settings.openmindsEnabled
+  $("next-run").textContent = settings.enabled || settings.apikeyEnabled || settings.chatflowsEnabled || settings.xingchiEnabled || settings.freeggEnabled || settings.omniaiEnabled || settings.qingxiangEnabled || settings.apifuliEnabled || settings.openmindsEnabled || settings.jarvisEnabled
     ? `下次检查 ${dateTime(nextAt, scheduleTimeZone)}（${scheduleTimeZone === "UTC" ? "UTC" : "北京时间"}）`
     : "自动任务已关闭，可随时手动执行。";
   $("logs").replaceChildren();
@@ -653,7 +655,7 @@ async function act(button, work) {
   finally { button.disabled = false; }
 }
 
-for (const id of ["enabled", "time", "time-zone", "auto-close", "notify", "apikey-enabled", "apikey-time", "chatflows-enabled", "chatflows-time", "xingchi-enabled", "xingchi-time", "freeggEnabled", "freeggTime", "omniaiEnabled", "omniaiTime", "qingxiangEnabled", "qingxiangTime", "apifuliEnabled", "apifuliTime", "openmindsEnabled", "openmindsTime"]) {
+for (const id of ["enabled", "time", "time-zone", "auto-close", "notify", "apikey-enabled", "apikey-time", "chatflows-enabled", "chatflows-time", "xingchi-enabled", "xingchi-time", "freeggEnabled", "freeggTime", "omniaiEnabled", "omniaiTime", "qingxiangEnabled", "qingxiangTime", "apifuliEnabled", "apifuliTime", "openmindsEnabled", "openmindsTime", "jarvis-enabled", "jarvis-time"]) {
   $(id).addEventListener("input", () => { dirty = true; $("feedback").textContent = "设置尚未保存"; });
 }
 $("run").addEventListener("click", () => act($("run"), async () => {
@@ -667,7 +669,7 @@ $("open-task").addEventListener("click", () => act($("open-task"), async () => {
 $("cancel").addEventListener("click", () => act($("cancel"), () => request({ type: "CANCEL" })));
 $("save").addEventListener("click", () => act($("save"), async () => {
   if (!$("time").reportValidity() || !$("apikey-time").reportValidity() || !$("chatflows-time").reportValidity()
-    || !$("xingchi-time").reportValidity() || !$("freeggTime").reportValidity() || !$("omniaiTime").reportValidity() || !$("qingxiangTime").reportValidity() || !$("apifuliTime").reportValidity() || !$("openmindsTime").reportValidity()) return;
+    || !$("xingchi-time").reportValidity() || !$("freeggTime").reportValidity() || !$("omniaiTime").reportValidity() || !$("qingxiangTime").reportValidity() || !$("apifuliTime").reportValidity() || !$("openmindsTime").reportValidity() || !$("jarvis-time").reportValidity()) return;
   await request({ type: "SAVE_SETTINGS", settings: {
     enabled: $("enabled").checked, time: $("time").value, timeZone: $("time-zone").value,
     autoClose: $("auto-close").checked, notify: $("notify").checked,
@@ -678,7 +680,8 @@ $("save").addEventListener("click", () => act($("save"), async () => {
     omniaiEnabled: $("omniaiEnabled").checked, omniaiTime: $("omniaiTime").value,
     qingxiangEnabled: $("qingxiangEnabled").checked, qingxiangTime: $("qingxiangTime").value,
     apifuliEnabled: $("apifuliEnabled").checked, apifuliTime: $("apifuliTime").value,
-    openmindsEnabled: $("openmindsEnabled").checked, openmindsTime: $("openmindsTime").value
+    openmindsEnabled: $("openmindsEnabled").checked, openmindsTime: $("openmindsTime").value,
+    jarvisEnabled: $("jarvis-enabled").checked, jarvisTime: $("jarvis-time").value
   } });
   dirty = false;
   $("feedback").textContent = "设置已保存";

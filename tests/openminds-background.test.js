@@ -67,7 +67,7 @@ test("OpenMinds saved accounts run sequentially without pages and tolerate an ex
 test("OpenMinds owns daily and retry alarms and recovers interrupted page tasks", async context => {
   const retryAt = Date.now() + RETRY_DELAY;
   const worker = await createProtocolAccountWorker(context, { state: { ...completed(), openmindsLastSuccessDay: null, openmindsRetryAt: retryAt },
-    settings: { openmindsEnabled: true } });
+    settings: { openmindsEnabled: true, enabled: false, apikeyEnabled: false, chatflowsEnabled: false, xingchiEnabled: false, freeggEnabled: false, omniaiEnabled: false, qingxiangEnabled: false, apifuliEnabled: false, jarvisEnabled: false } });
   await worker.send({ type: "SAVE_SETTINGS", settings: worker.stored.settings });
   assert.equal(worker.alarms.get("retry")?.when, retryAt);
   assert.ok(worker.alarms.get("daily")?.when > Date.now());

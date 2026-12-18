@@ -380,3 +380,13 @@ export async function runProtocolCheckin(site, token, fetchImpl = fetch, { expec
     return unauthorizedResult(error);
   }
 }
+
+// JarvisAI.to's public helper documents only status and check-in routes; its
+// account identity and response schema are intentionally not inferred here.
+export function parseJarvisStatus(body) {
+  if (!body || typeof body !== "object" || Array.isArray(body)) return { status: "error" };
+  const checked = body.checked_in === true || body.checkedIn === true || body.claimed_today === true;
+  if (checked) return { status: "already_checked_in" };
+  if (body.success === true || body.ok === true || body.can_checkin === true) return { status: "ready" };
+  return { status: "error" };
+}

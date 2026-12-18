@@ -9,6 +9,7 @@ export const OMNIAI_SITE = "https://sub.omniai.cc";
 export const QINGXIANG_SITE = "https://gogo.aiqingxiang.xyz";
 export const APIFULI_SITE = "https://apifuli.com";
 export const OPENMINDS_SITE = "https://openminds.one";
+export const JARVIS_SITE = "https://jarvisai.to";
 export const CALLBACK_RULE_ID = 73101;
 export const AGENTROUTER_QUOTA_PER_UNIT = 500000;
 export const RETRY_DELAY = 30 * 60 * 1000;
@@ -36,6 +37,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
   apifuliTime: "08:05",
   openmindsEnabled: true,
   openmindsTime: "08:05",
+  jarvisEnabled: false,
+  jarvisTime: "08:05",
   autoClose: true,
   notify: true
 });
@@ -65,7 +68,7 @@ export function clock(now, timeZone) {
 
 export function validateSettings(input) {
   const result = { ...DEFAULT_SETTINGS };
-  for (const key of ["enabled", "autoClose", "notify", "apikeyEnabled", "chatflowsEnabled", "xingchiEnabled", "freeggEnabled", "omniaiEnabled", "qingxiangEnabled", "apifuliEnabled", "openmindsEnabled"]) {
+  for (const key of ["enabled", "autoClose", "notify", "apikeyEnabled", "chatflowsEnabled", "xingchiEnabled", "freeggEnabled", "omniaiEnabled", "qingxiangEnabled", "apifuliEnabled", "openmindsEnabled", "jarvisEnabled"]) {
     if (key in input) {
       if (typeof input[key] !== "boolean") throw new Error(key === "apikeyEnabled" ? "apikey.casa 开关设置无效"
         : key === "chatflowsEnabled" ? "ChatflowsAI 开关设置无效"
@@ -74,7 +77,7 @@ export function validateSettings(input) {
               : key === "omniaiEnabled" ? "OmniAI 开关设置无效"
                 : key === "qingxiangEnabled" ? "轻享站开关设置无效"
                   : key === "apifuliEnabled" ? "AI福利站开关设置无效"
-                    : key === "openmindsEnabled" ? "OpenMinds 开关设置无效" : "开关设置无效");
+                    : key === "openmindsEnabled" ? "OpenMinds 开关设置无效" : key === "jarvisEnabled" ? "JarvisAI.to 开关设置无效" : "开关设置无效");
       result[key] = input[key];
     }
   }
@@ -118,6 +121,10 @@ export function validateSettings(input) {
     if (typeof input.openmindsTime !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(input.openmindsTime)) throw new Error("请输入有效的 OpenMinds 每日时间");
     result.openmindsTime = input.openmindsTime;
   }
+  if ("jarvisTime" in input) {
+    if (typeof input.jarvisTime !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(input.jarvisTime)) throw new Error("请输入有效的 JarvisAI.to 每日时间");
+    result.jarvisTime = input.jarvisTime;
+  }
   return result;
 }
 
@@ -142,7 +149,7 @@ export function dailyTaskDue(settings, state, task, now = Date.now()) {
     : task === "apikey" ? settings.apikeyEnabled : task === "chatflows" ? settings.chatflowsEnabled
       : task === "xingchi" ? settings.xingchiEnabled : task === "freegg" ? settings.freeggEnabled
         : task === "omniai" ? settings.omniaiEnabled : task === "qingxiang" ? settings.qingxiangEnabled
-          : task === "apifuli" ? settings.apifuliEnabled : task === "openminds" ? settings.openmindsEnabled : false;
+          : task === "apifuli" ? settings.apifuliEnabled : task === "openminds" ? settings.openmindsEnabled : task === "jarvis" ? settings.jarvisEnabled : false;
   if (!enabled) return false;
   const timeZone = task === "agentrouter" ? settings.timeZone : "Asia/Shanghai";
   const current = clock(now, timeZone);
@@ -154,7 +161,7 @@ export function dailyTaskDue(settings, state, task, now = Date.now()) {
     : task === "apikey" ? settings.apikeyTime : task === "chatflows" ? settings.chatflowsTime
       : task === "freegg" ? settings.freeggTime : task === "omniai" ? settings.omniaiTime
         : task === "qingxiang" ? settings.qingxiangTime : task === "apifuli" ? settings.apifuliTime
-          : task === "openminds" ? settings.openmindsTime : settings.xingchiTime).split(":").map(Number);
+          : task === "openminds" ? settings.openmindsTime : task === "jarvis" ? settings.jarvisTime : settings.xingchiTime).split(":").map(Number);
   const blockedDay = task === "agentrouter" ? state.blockedDay : state[`${prefix}BlockedDay`];
   const attemptDay = task === "agentrouter" ? state.attemptDay : state[`${prefix}AttemptDay`];
   const attempts = task === "agentrouter" ? state.automaticAttempts : state[`${prefix}AutomaticAttempts`];
@@ -191,10 +198,9 @@ export function pendingTaskSequence(settings, state, now = Date.now(), { manual 
   const tasks = [];
   const agentrouterDay = clock(now, settings.timeZone).day;
   const agentrouterPending = state.lastLoginDay !== agentrouterDay || agentrouterBalanceNeedsRetry(state, agentrouterDay);
-  if (agentrouterPending && (manual || dailyTaskDue(settings, state, "agentrouter", now))) tasks.push("agentrouter");
   const beijingDay = clock(now, "Asia/Shanghai").day;
   const appendProtocolOrLegacy = (task, extra = true) => {
-    if (!extra) return;
+    if (!extra || (!manual && !settings[`${task}Enabled`])) return;
     const configured = protocolAccountsFor(accounts, task);
     if (configured.length) {
       for (const account of configured) {
@@ -207,28 +213,32 @@ export function pendingTaskSequence(settings, state, now = Date.now(), { manual 
     }
     if (state[`${task}LastSuccessDay`] !== beijingDay && (manual || dailyTaskDue(settings, state, task, now))) tasks.push(task);
   };
+  // Keep the three requested priority channels ahead of every other site.
+  appendProtocolOrLegacy("xingchi");
+  appendProtocolOrLegacy("apifuli");
+  appendProtocolOrLegacy("omniai");
   appendProtocolOrLegacy("apikey");
   const afterChatflowsOpening = clock(now, "Asia/Shanghai").minutes >= 12 * 60;
   appendProtocolOrLegacy("chatflows", afterChatflowsOpening);
-  if (manual || settings.xingchiEnabled) appendProtocolOrLegacy("xingchi");
   appendProtocolOrLegacy("freegg");
-  appendProtocolOrLegacy("omniai");
   appendProtocolOrLegacy("qingxiang");
-  appendProtocolOrLegacy("apifuli");
   appendProtocolOrLegacy("openminds");
+  if (settings.jarvisEnabled && (manual || dailyTaskDue(settings, state, "jarvis", now))) tasks.push("jarvis");
+  if (settings.enabled && agentrouterPending && (manual || dailyTaskDue(settings, state, "agentrouter", now))) tasks.push("agentrouter");
   return tasks;
 }
 
 export function nextDueTask(settings, state, now = Date.now()) {
+  if (dailyTaskDue(settings, state, "xingchi", now)) return "xingchi";
+  if (dailyTaskDue(settings, state, "apifuli", now)) return "apifuli";
+  if (dailyTaskDue(settings, state, "omniai", now)) return "omniai";
   if (dailyTaskDue(settings, state, "agentrouter", now)) return "agentrouter";
   if (dailyTaskDue(settings, state, "apikey", now)) return "apikey";
   if (dailyTaskDue(settings, state, "chatflows", now)) return "chatflows";
-  if (dailyTaskDue(settings, state, "xingchi", now)) return "xingchi";
   if (dailyTaskDue(settings, state, "freegg", now)) return "freegg";
-  if (dailyTaskDue(settings, state, "omniai", now)) return "omniai";
   if (dailyTaskDue(settings, state, "qingxiang", now)) return "qingxiang";
-  if (dailyTaskDue(settings, state, "apifuli", now)) return "apifuli";
   if (dailyTaskDue(settings, state, "openminds", now)) return "openminds";
+  if (dailyTaskDue(settings, state, "jarvis", now)) return "jarvis";
   return null;
 }
 

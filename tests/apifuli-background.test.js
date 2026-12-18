@@ -110,7 +110,7 @@ test("APIFuli contributes independent daily and retry alarms and disabled settin
   const retryAt = Date.now() + RETRY_DELAY;
   const worker = await createProtocolAccountWorker(context, {
     state: { ...completedOthers(), apifuliLastSuccessDay: null, apifuliRetryAt: retryAt },
-    settings: { apifuliEnabled: true }
+    settings: { enabled: false, apikeyEnabled: false, chatflowsEnabled: false, xingchiEnabled: false, freeggEnabled: false, omniaiEnabled: false, qingxiangEnabled: false, apifuliEnabled: true, openmindsEnabled: false, jarvisEnabled: false }
   });
   await worker.send({ type: "SAVE_SETTINGS", settings: worker.stored.settings });
   assert.equal(worker.alarms.get("retry").when, retryAt);

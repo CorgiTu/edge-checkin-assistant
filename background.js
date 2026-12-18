@@ -1,5 +1,5 @@
 import {
-  SITE, CANONICAL, APIKEY_SITE, CHATFLOWS_SITE, XINGCHI_SITE, XINGCHI_API, FREEGG_SITE, OMNIAI_SITE, QINGXIANG_SITE, APIFULI_SITE, OPENMINDS_SITE, CALLBACK_RULE_ID, AGENTROUTER_QUOTA_PER_UNIT, DEFAULT_SETTINGS, RETRY_DELAY, ATTENTION_DELAY,
+  SITE, CANONICAL, APIKEY_SITE, CHATFLOWS_SITE, XINGCHI_SITE, XINGCHI_API, FREEGG_SITE, OMNIAI_SITE, QINGXIANG_SITE, APIFULI_SITE, OPENMINDS_SITE, JARVIS_SITE, CALLBACK_RULE_ID, AGENTROUTER_QUOTA_PER_UNIT, DEFAULT_SETTINGS, RETRY_DELAY, ATTENTION_DELAY,
   RUN_TIMEOUT, clock, validateSettings, nextScheduledAt, automaticRunDue, dailyTaskDue,
   pendingTaskSequence, nextDueTask, shouldContinueSequence, agentrouterBalanceNeedsRetry,
   callbackRule, validateAuthorization, loginResult, resultForTask, formatBalance, safeName
@@ -16,6 +16,7 @@ const OMNIAI_INTERRUPTED = { status: "interrupted", message: "OmniAI 上次签�
 const QINGXIANG_INTERRUPTED = { status: "interrupted", message: "轻享站上次签到尚未确认，将按每日重试限制稍后重试" };
 const APIFULI_INTERRUPTED = { status: "interrupted", message: "AI福利站上次签到尚未确认，将按每日重试限制稍后重试" };
 const OPENMINDS_INTERRUPTED = { status: "interrupted", message: "OpenMinds 上次签到尚未确认，将按每日重试限制稍后重试" };
+const JARVIS_INTERRUPTED = { status: "interrupted", message: "JarvisAI.to 上次签到尚未确认，将按每日重试限制稍后重试" };
 let queue = Promise.resolve();
 const protocolControllers = new Map();
 const refreshingBalanceSites = new Set();
@@ -39,6 +40,11 @@ async function data() {
     accounts: stored.accounts || [],
     accountStates: stored.accountStates || {}
   };
+}
+
+function siteEnabled(settings, site) {
+  const key = site === "agentrouter" ? "enabled" : `${site}Enabled`;
+  return settings[key] === true;
 }
 
 async function saveState(state) {
@@ -77,7 +83,7 @@ async function schedule() {
   }
   await chrome.alarms.clear(ALARMS.daily);
   await chrome.alarms.clear(ALARMS.retry);
-  if (!settings.enabled && !settings.apikeyEnabled && !settings.chatflowsEnabled && !settings.xingchiEnabled && !settings.freeggEnabled && !settings.omniaiEnabled && !settings.qingxiangEnabled && !settings.apifuliEnabled && !settings.openmindsEnabled) return;
+  if (!settings.enabled && !settings.apikeyEnabled && !settings.chatflowsEnabled && !settings.xingchiEnabled && !settings.freeggEnabled && !settings.omniaiEnabled && !settings.qingxiangEnabled && !settings.apifuliEnabled && !settings.openmindsEnabled && !settings.jarvisEnabled) return;
   const nextAgentrouter = settings.enabled ? nextScheduledAt(settings) : Infinity;
   const nextApikey = settings.apikeyEnabled
     ? nextScheduledAt({ time: settings.apikeyTime, timeZone: "Asia/Shanghai" }) : Infinity;
@@ -95,7 +101,8 @@ async function schedule() {
     ? nextScheduledAt({ time: settings.apifuliTime, timeZone: "Asia/Shanghai" }) : Infinity;
   const nextOpenminds = settings.openmindsEnabled
     ? nextScheduledAt({ time: settings.openmindsTime, timeZone: "Asia/Shanghai" }) : Infinity;
-  const nextAt = Math.min(nextAgentrouter, nextApikey, nextChatflows, nextXingchi, nextFreegg, nextOmniai, nextQingxiang, nextApifuli, nextOpenminds);
+  const nextJarvis = settings.jarvisEnabled ? nextScheduledAt({ time: settings.jarvisTime, timeZone: "Asia/Shanghai" }) : Infinity;
+  const nextAt = Math.min(nextXingchi, nextApifuli, nextOmniai, nextAgentrouter, nextApikey, nextChatflows, nextFreegg, nextQingxiang, nextOpenminds, nextJarvis);
   if (Number.isFinite(nextAt)) await chrome.alarms.create(ALARMS.daily, { when: nextAt });
   const retryAt = Math.min(
     settings.enabled && state.retryAt > Date.now() ? state.retryAt : Infinity,
@@ -107,6 +114,7 @@ async function schedule() {
     settings.qingxiangEnabled && state.qingxiangRetryAt > Date.now() ? state.qingxiangRetryAt : Infinity,
     settings.apifuliEnabled && state.apifuliRetryAt > Date.now() ? state.apifuliRetryAt : Infinity,
     settings.openmindsEnabled && state.openmindsRetryAt > Date.now() ? state.openmindsRetryAt : Infinity,
+    settings.jarvisEnabled && state.jarvisRetryAt > Date.now() ? state.jarvisRetryAt : Infinity,
     ...accounts.map(account => {
       const accountState = accountStates[account.id] || {};
       const enabled = account.site === "apikey" ? settings.apikeyEnabled
@@ -115,7 +123,7 @@ async function schedule() {
             : account.site === "freegg" ? settings.freeggEnabled
               : account.site === "qingxiang" ? settings.qingxiangEnabled
                 : account.site === "apifuli" ? settings.apifuliEnabled
-                  : account.site === "openminds" ? settings.openmindsEnabled : settings.omniaiEnabled;
+                  : account.site === "openminds" ? settings.openmindsEnabled : account.site === "jarvis" ? settings.jarvisEnabled : settings.omniaiEnabled;
       return enabled && accountState.retryAt > Date.now() ? accountState.retryAt : Infinity;
     })
   );
@@ -349,6 +357,7 @@ async function startRun(manual, force = false) {
 
 async function startApikeyTask(manual, force = false) {
   const { settings, state } = await data();
+  if (!siteEnabled(settings, "apikey")) return { started: false, message: "apikey.casa 已关闭" };
   if (state.run) {
     if (manual) await focusTask();
     return { started: false, message: "已有每日任务正在运行" };
@@ -385,6 +394,7 @@ async function startApikeyTask(manual, force = false) {
 
 async function startChatflowsTask(manual, force = false) {
   const { settings, state } = await data();
+  if (!siteEnabled(settings, "chatflows")) return { started: false, message: "ChatflowsAI 已关闭" };
   if (state.run) {
     if (manual) await focusTask();
     return { started: false, message: "已有每日任务正在运行" };
@@ -424,6 +434,7 @@ async function startChatflowsTask(manual, force = false) {
 
 async function startXingchiTask(manual, force = false) {
   const { settings, state } = await data();
+  if (!siteEnabled(settings, "xingchi")) return { started: false, message: "星驰 API 已关闭" };
   if (state.run) {
     if (manual) await focusTask();
     return { started: false, message: "已有每日任务正在运行" };
@@ -460,6 +471,7 @@ async function startXingchiTask(manual, force = false) {
 
 async function startFreeggTask(manual) {
   const { settings, state } = await data();
+  if (!siteEnabled(settings, "freegg")) return { started: false, message: "FreeGG 已关闭" };
   if (state.run) {
     if (manual) await focusTask();
     return { started: false, message: "已有每日任务正在运行" };
@@ -494,6 +506,7 @@ async function startFreeggTask(manual) {
 
 async function startOmniaiTask(manual, force = false) {
   const { settings, state } = await data();
+  if (!siteEnabled(settings, "omniai")) return { started: false, message: "OmniAI 已关闭" };
   if (state.run) {
     if (manual) await focusTask();
     return { started: false, message: "已有每日任务正在运行" };
@@ -528,6 +541,7 @@ async function startOmniaiTask(manual, force = false) {
 
 async function startQingxiangTask(manual) {
   const { settings, state } = await data();
+  if (!siteEnabled(settings, "qingxiang")) return { started: false, message: "轻享站已关闭" };
   if (state.run) return { started: false, message: "已有每日任务正在运行" };
   const now = Date.now();
   const day = clock(now, "Asia/Shanghai").day;
@@ -559,6 +573,7 @@ async function startQingxiangTask(manual) {
 
 async function startApifuliTask(manual) {
   const { settings, state } = await data();
+  if (!siteEnabled(settings, "apifuli")) return { started: false, message: "AI福利站已关闭" };
   if (state.run) return { started: false, message: "已有每日任务正在运行" };
   const now = Date.now();
   const day = clock(now, "Asia/Shanghai").day;
@@ -590,6 +605,7 @@ async function startApifuliTask(manual) {
 
 async function startOpenmindsTask(manual) {
   const { settings, state } = await data();
+  if (!siteEnabled(settings, "openminds")) return { started: false, message: "OpenMinds 已关闭" };
   if (state.run) return { started: false, message: "已有每日任务正在运行" };
   const now = Date.now();
   const day = clock(now, "Asia/Shanghai").day;
@@ -619,18 +635,46 @@ async function startOpenmindsTask(manual) {
   }
 }
 
+async function startJarvisTask(manual) {
+  const { settings, state } = await data();
+  if (!settings.jarvisEnabled) return { started: false, message: "JarvisAI.to 已关闭" };
+  if (state.run) return { started: false, message: "已有每日任务正在运行" };
+  let tabs = [];
+  try { tabs = await chrome.tabs.query({ active: true, lastFocusedWindow: true }); } catch {}
+  const tab = tabs.find(item => { try { const url = new URL(item.url); return url.origin === JARVIS_SITE && /^\/custom\/perks\/?$/.test(url.pathname) && !item.pendingUrl; } catch { return false; } });
+  if (!tab || typeof tab.id !== "number") return { started: false, message: "请先打开并激活 JarvisAI.to 签到页并登录，再执行" };
+  const now = Date.now();
+  const day = clock(now, "Asia/Shanghai").day;
+  if (!manual && !dailyTaskDue(settings, state, "jarvis", now)) return { started: false };
+  if (state.jarvisLastSuccessDay === day) return { started: false, message: "JarvisAI.to 今天已签到" };
+  state.run = { id: crypto.randomUUID(), tabId: tab.id, startedAt: now, stage: "jarvis", task: "jarvis", manual, automatic: !manual };
+  await saveState(state);
+  await clearRunResources();
+  await badge("…", "#3566df");
+  await log("jarvis_running", `${manual ? "手动" : "定时"}开始 JarvisAI.to 签到`);
+  try {
+    await chrome.alarms.create(ALARMS.timeout, { when: now + RUN_TIMEOUT });
+    const response = await chrome.tabs.sendMessage(tab.id, { type: "JARVIS_EXECUTE", runId: state.run.id, tabId: tab.id });
+    if (response?.ok !== true) await finish({ status: "error", message: "JarvisAI.to 签到结果未确认" });
+    return { started: true };
+  } catch {
+    await finish({ status: "needs_login", message: "请在 JarvisAI.to 前台页面登录后重新执行" });
+    return { started: false, message: "JarvisAI.to 页面未就绪，请刷新登录页后重试" };
+  }
+}
+
 function protocolSiteOrigin(site) {
   return site === "apikey" ? APIKEY_SITE
     : site === "chatflows" ? CHATFLOWS_SITE
       : site === "xingchi" ? XINGCHI_SITE : site === "freegg" ? FREEGG_SITE
         : site === "omniai" ? OMNIAI_SITE : site === "qingxiang" ? QINGXIANG_SITE : site === "apifuli" ? APIFULI_SITE
-          : site === "openminds" ? OPENMINDS_SITE : null;
+          : site === "openminds" ? OPENMINDS_SITE : site === "jarvis" ? JARVIS_SITE : null;
 }
 
 function protocolSiteName(site) {
   return site === "apikey" ? "apikey.casa" : site === "chatflows" ? "ChatflowsAI"
     : site === "xingchi" ? "星驰 API" : site === "freegg" ? "FreeGG" : site === "qingxiang" ? "轻享站" : site === "apifuli" ? "AI福利站"
-      : site === "openminds" ? "OpenMinds" : "OmniAI";
+      : site === "openminds" ? "OpenMinds" : site === "jarvis" ? "JarvisAI.to" : "OmniAI";
 }
 
 function accountDisplayName(message) {
@@ -926,6 +970,8 @@ async function startSingleProtocolAccount(accountId) {
 
 async function startProtocolAccount(accountId, manual, singleAccount = false) {
   const { settings, state, accounts, accountStates } = await data();
+  const accountSettingSite = accounts.find(item => item.id === accountId)?.site;
+  if (accountSettingSite && !manual && !siteEnabled(settings, accountSettingSite)) return { started: false, message: `${protocolSiteName(accountSettingSite)} 已关闭` };
   if (state.run) return { started: false, message: "已有每日任务正在运行" };
   const account = accounts.find(item => item.id === accountId);
   if (!account || !PROTOCOL_SITES.includes(account.site)) return { started: false };
@@ -1175,6 +1221,7 @@ async function startSequenceNext() {
     const entry = remaining.shift();
     const task = typeof entry === "string" ? entry : entry.task;
     const accountId = typeof entry === "string" ? null : entry.accountId;
+    if (!sequence.manual && !siteEnabled(settings, task)) continue;
     if (accountId && !accounts.some(account => account.id === accountId)) continue;
     if (accountId && accountStates[accountId]?.lastSuccessDay === clock(Date.now(), "Asia/Shanghai").day) continue;
     if (task === "agentrouter" && state.lastLoginDay === clock(Date.now(), settings.timeZone).day &&
@@ -1191,6 +1238,8 @@ async function startSequenceNext() {
         state.qingxiangLastSuccessDay === clock(Date.now(), "Asia/Shanghai").day)) continue;
     if (!accountId && task === "apifuli" && ((!sequence.manual && !settings.apifuliEnabled) ||
         state.apifuliLastSuccessDay === clock(Date.now(), "Asia/Shanghai").day)) continue;
+    if (!accountId && task === "openminds" && state.openmindsLastSuccessDay === clock(Date.now(), "Asia/Shanghai").day) continue;
+    if (!accountId && task === "jarvis" && state.jarvisLastSuccessDay === clock(Date.now(), "Asia/Shanghai").day) continue;
     if (!accountId && task === "openminds" && ((!sequence.manual && !settings.openmindsEnabled) ||
         state.openmindsLastSuccessDay === clock(Date.now(), "Asia/Shanghai").day)) continue;
     if (accountId && !sequence.manual && !dailyTaskDue(settings,
@@ -1213,6 +1262,7 @@ async function startSequenceNext() {
     if (task === "qingxiang") return startQingxiangTask(sequence.manual);
     if (task === "apifuli") return startApifuliTask(sequence.manual);
     if (task === "openminds") return startOpenmindsTask(sequence.manual);
+    if (task === "jarvis") return startJarvisTask(sequence.manual);
   }
   state.sequence = null;
   await saveState(state);
@@ -1251,7 +1301,8 @@ async function processDueTasks() {
   else if (task === "omniai") await startOmniaiTask(false);
   else if (task === "qingxiang") await startQingxiangTask(false);
   else if (task === "apifuli") await startApifuliTask(false);
-  else if (task === "openminds") await startOpenmindsTask(false);
+      else if (task === "openminds") await startOpenmindsTask(false);
+      else if (task === "jarvis") await startJarvisTask(false);
 }
 
 async function processSequenceNext() {
@@ -1333,7 +1384,7 @@ function isPopupSender(sender) {
 async function handleMessage(message, sender) {
   if (message.type === "DASHBOARD_STATS" && sender.id === chrome.runtime.id && sender.url === chrome.runtime.getURL("dashboard.html")) {
     const result = await data();
-    const settingKeys = ["enabled", "time", "timeZone", "apikeyEnabled", "apikeyTime", "chatflowsEnabled", "chatflowsTime", "xingchiEnabled", "xingchiTime", "freeggEnabled", "freeggTime", "omniaiEnabled", "omniaiTime", "qingxiangEnabled", "qingxiangTime", "apifuliEnabled", "apifuliTime", "openmindsEnabled", "openmindsTime"];
+    const settingKeys = ["enabled", "time", "timeZone", "apikeyEnabled", "apikeyTime", "chatflowsEnabled", "chatflowsTime", "xingchiEnabled", "xingchiTime", "freeggEnabled", "freeggTime", "omniaiEnabled", "omniaiTime", "qingxiangEnabled", "qingxiangTime", "apifuliEnabled", "apifuliTime", "openmindsEnabled", "openmindsTime", "jarvisEnabled", "jarvisTime"];
     return { ok: true, generatedAt: new Date().toISOString(), data: buildStatsExport(result), settings: Object.fromEntries(settingKeys.map(key => [key, result.settings[key]])) };
   }
   const fromPopup = isPopupSender(sender);
@@ -1352,7 +1403,8 @@ async function handleMessage(message, sender) {
         result.settings.omniaiEnabled ? nextScheduledAt({ time: result.settings.omniaiTime, timeZone: "Asia/Shanghai" }) : Infinity,
         result.settings.qingxiangEnabled ? nextScheduledAt({ time: result.settings.qingxiangTime, timeZone: "Asia/Shanghai" }) : Infinity,
         result.settings.apifuliEnabled ? nextScheduledAt({ time: result.settings.apifuliTime, timeZone: "Asia/Shanghai" }) : Infinity,
-        result.settings.openmindsEnabled ? nextScheduledAt({ time: result.settings.openmindsTime, timeZone: "Asia/Shanghai" }) : Infinity
+        result.settings.openmindsEnabled ? nextScheduledAt({ time: result.settings.openmindsTime, timeZone: "Asia/Shanghai" }) : Infinity,
+        result.settings.jarvisEnabled ? nextScheduledAt({ time: result.settings.jarvisTime, timeZone: "Asia/Shanghai" }) : Infinity
       ];
       const next = Math.min(...nextAt);
       const accountStates = Object.fromEntries(Object.entries(result.accountStates).map(([id, value]) => [id, structuredClone(value)]));
@@ -1394,6 +1446,25 @@ async function handleMessage(message, sender) {
   }
   const { state } = await data();
   if (message.type === "CAPTURE_PROTOCOL_ACCOUNT_TOKEN" || message.type === "PROTOCOL_CHECKIN_RESULT") return {};
+  if (state.run?.task === "jarvis") {
+    const { settings: liveSettings } = await data();
+    if (!siteEnabled(liveSettings, "jarvis") || Date.now() >= state.run.startedAt + RUN_TIMEOUT) return {};
+    let tab;
+    try { tab = await chrome.tabs.get(state.run.tabId); } catch { return {}; }
+    const validJarvisUrl = value => { try { const url = new URL(value); return url.origin === JARVIS_SITE && /^\/custom\/perks\/?$/.test(url.pathname); } catch { return false; } };
+    if (sender.id !== chrome.runtime.id || sender.frameId !== 0 || sender.tab?.id !== state.run.tabId ||
+        !validJarvisUrl(sender.url) || !validJarvisUrl(tab.url) || tab.pendingUrl) return {};
+    if (message.type === "JARVIS_TASK_CONTEXT") {
+      if (message.runId !== state.run.id || message.tabId !== state.run.tabId || tab.id !== state.run.tabId) return {};
+      return { runId: state.run.id, tabId: state.run.tabId, deadline: state.run.startedAt + RUN_TIMEOUT };
+    }
+    if (message.type !== "JARVIS_TASK_RESULT" || message.runId !== state.run.id || !message.result || typeof message.result.status !== "string") return {};
+    const result = ["rewarded", "already_checked_in", "needs_login", "needs_attention", "error"].includes(message.result.status)
+      ? { status: message.result.status, message: message.result.status === "needs_login" ? "请在 JarvisAI.to 前台登录后重新执行" : message.result.status === "rewarded" ? "JarvisAI.to 签到成功（状态已复核）" : message.result.status === "already_checked_in" ? "JarvisAI.to 今日已签到" : "JarvisAI.to 签到结果未确认" }
+      : { status: "error", message: "JarvisAI.to 签到结果未确认" };
+    await finish(result);
+    return { ok: true };
+  }
   if (!isTaskSender(sender, state.run)) return {};
   if (state.run.task === "freegg") {
     // Keep the FreeGG protocol separate from all API/OAuth branches.

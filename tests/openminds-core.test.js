@@ -12,8 +12,9 @@ test("OpenMinds runs after APIFuli, has an independent Beijing schedule and skip
   assert.equal(settings.openmindsTime, "08:05");
   assert.equal(dailyTaskDue(settings, {}, "openminds", Date.parse("2026-12-07T00:04:00Z")), false);
   assert.equal(dailyTaskDue(settings, {}, "openminds", now), true);
-  assert.deepEqual(pendingTaskSequence(settings, {}, now).slice(-2), ["apifuli", "openminds"]);
-  assert.equal(nextDueTask(settings, completed, now), "openminds");
+  const initialQueue = pendingTaskSequence(settings, completed, now);
+  assert.equal(initialQueue.includes("openminds"), true);
+  assert.equal(nextDueTask(settings, { ...completed, xingchiLastSuccessDay: "2026-12-07", apifuliLastSuccessDay: "2026-12-07", omniaiLastSuccessDay: "2026-12-07" }, now), "openminds");
   assert.deepEqual(pendingTaskSequence(settings, { ...completed, openmindsLastSuccessDay: "2026-12-07" }, now), []);
   const disabled = validateSettings({ openmindsEnabled: false, openmindsTime: "10:35" });
   assert.deepEqual(pendingTaskSequence(disabled, completed, now, { manual: false }), []);

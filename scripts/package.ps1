@@ -33,7 +33,7 @@ try {
         }
     }
 
-    $archive = Join-Path $dist ('daily-checkin-assistant-edge-' + $manifest.version + '.zip')
+    $archive = Join-Path $dist ('edge-checkin-assistant-' + $manifest.version + '.zip')
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $temporaryArchive = Join-Path $staging 'extension.zip'
     [System.IO.Compression.ZipFile]::CreateFromDirectory($extension, $temporaryArchive)

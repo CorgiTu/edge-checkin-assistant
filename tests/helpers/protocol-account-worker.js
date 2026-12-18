@@ -6,8 +6,8 @@ export async function createProtocolAccountWorker(context, options = {}) {
   const listeners = {};
   const event = name => ({ addListener(listener) { listeners[name] = listener; } });
   const stored = {
-    settings: { enabled: false, apikeyEnabled: false, chatflowsEnabled: false, xingchiEnabled: false,
-      freeggEnabled: false, omniaiEnabled: false, qingxiangEnabled: false, apifuliEnabled: false, openmindsEnabled: false, notify: false, autoClose: false, ...options.settings },
+    settings: { enabled: false, apikeyEnabled: true, chatflowsEnabled: true, xingchiEnabled: true,
+      freeggEnabled: true, omniaiEnabled: true, qingxiangEnabled: true, apifuliEnabled: true, openmindsEnabled: true, notify: false, autoClose: false, ...options.settings, jarvisEnabled: options.settings?.jarvisEnabled ?? false },
     state: { qingxiangLastSuccessDay: clock(Date.now(), "Asia/Shanghai").day,
       apifuliLastSuccessDay: clock(Date.now(), "Asia/Shanghai").day,
       openmindsLastSuccessDay: clock(Date.now(), "Asia/Shanghai").day, ...options.state },

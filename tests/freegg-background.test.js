@@ -83,7 +83,7 @@ test("FreeGG unconfirmed results discard credentials and schedule a retry withou
 });
 
 test("FreeGG manual tasks open the exact overview, stay independent of automatic cap and deduplicate today", async context => {
-  const worker = await createFreeggWorker(context, { state: { ...completedOthers(), freeggAutomaticAttempts: 3, freeggAttemptDay: clock(Date.now(), "Asia/Shanghai").day } });
+  const worker = await createFreeggWorker(context, { state: { ...completedOthers(), freeggAutomaticAttempts: 3, freeggAttemptDay: clock(Date.now(), "Asia/Shanghai").day }, settings: { freeggEnabled: true } });
   assert.deepEqual(await worker.send({ type: "RUN_NOW" }, worker.popup), { started: true });
   assert.equal(worker.created[0].url, `${FREEGG_SITE}/dashboard/overview`);
   assert.equal(worker.created[0].active, true);
@@ -161,7 +161,7 @@ test("FreeGG restarts preserve an active tab and missing tabs recover as a FreeG
 });
 
 test("FreeGG tab-open failures never mark a refresh and remain retryable", async context => {
-  const worker = await createFreeggWorker(context, { state: completedOthers(), createFails: true });
+  const worker = await createFreeggWorker(context, { state: completedOthers(), settings: { freeggEnabled: true }, createFails: true });
   assert.equal((await worker.send({ type: "RUN_NOW" }, worker.popup)).started, false);
   assert.equal(worker.stored.state.freeggLastResult.status, "error");
   assert.equal(worker.stored.state.freeggLastSuccessDay, undefined);
