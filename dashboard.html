@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>统计详情 · 每日签到助手</title>
+  <link rel="stylesheet" href="dashboard.css">
+</head>
+<body>
+  <header class="topbar"><a class="brand" href="popup.html">每日签到助手</a><div class="topbar-tools"><label class="theme-control" for="theme-mode">外观主题<select id="theme-mode" aria-label="外观主题"><option value="follow">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select></label><span id="updated">正在读取本机统计…</span></div></header>
+  <main>
+    <section class="intro"><div><p class="eyebrow">LOCAL DASHBOARD</p><h1>统计详情</h1><p class="lede">按站点和原始单位查看余额、奖励与最近签到。此页仅读取本机已保存的数据。</p></div><div class="summary"><span>统计记录</span><strong id="account-count">—</strong></div></section>
+    <p id="feedback" class="feedback" role="status" aria-live="polite"></p>
+    <section><div class="section-heading"><h2>统计明细</h2><span>单位彼此独立</span><button id="reload" type="button">重新读取本机数据</button></div><div class="filters"><label>搜索账号或站点<input id="search" type="search" placeholder="搜索…"></label><label>余额单位<select id="unit-filter"><option value="">全部单位</option></select></label></div><div id="groups" class="groups"></div></section>
+    <section><div class="section-heading"><h2>定时任务</h2><span>当前设置 · 只读</span></div><div id="schedules" class="schedule-grid"></div></section>
+    <footer>余额与签到记录来自扩展本地存储；本页不会执行签到或刷新余额。</footer>
+  </main>
+  <script type="module" src="dashboard.js"></script>
+</body>
+</html>
