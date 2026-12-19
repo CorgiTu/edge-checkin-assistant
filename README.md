@@ -9,6 +9,23 @@ Edge 多站签到与统计助手用于管理多个 AI 服务站点的每日任�
 3. 各站独立开关控制定时任务；顶部“立即执行”会按下述优先顺序运行待处理站点及账号。优先队列按星驰 API → AI福利站 → OmniAI → apikey.casa → ChatflowsAI → FreeGG → 轻享站 → OpenMinds → Agent Router 依次处理；单站账号按添加顺序处理。定时队列尊重各站开关，手动“立即执行”和单账号操作属于显式用户动作，仍可运行已关闭定时的站点；所有入口都会跳过当日已完成项目。JarvisAI 必须先在 JarvisAI 网站登录，并保持该站已登录页面为当前 Edge 前台活动标签，再通过独立渠道开关主动启用定时签到；前台标签要求适用于手动和定时触发。其状态/领取接口响应尚未完成真实账户验证，实验结果请在 JarvisAI 网站核对。
 4. 对支持多账号的站点，可在对应网站登录后从扩展中添加账号；账号和任务记录按站点独立管理。FreeGG 的操作以余额刷新为主，不应将余额查询视为签到成功或奖励到账。
 
+## 公益站点注册入口
+
+| 站点 | 注册地址 |
+| --- | --- |
+| Agent Router | [注册](https://agentrouter.org/register?aff=dKdY) |
+| apikey.casa | [注册](https://apikey.casa/register) |
+| ChatflowsAI | [注册](https://ai.chatflowsai.com/register?aff=AFNDP6AEE48C) |
+| 星驰 API | [注册](https://xingchiapi.com/register?aff=MVJ2B54JYLTS) |
+| FreeGG | [注册](https://freegg.app/sign-up?aff=Jaxw) |
+| OmniAI | [注册](https://sub.omniai.cc/register?aff=BXJQR745HZGE) |
+| 轻享站 | [注册](https://gogo.aiqingxiang.xyz/register) |
+| AI福利站 | [注册](https://apifuli.com/register) |
+| OpenMinds | [注册](https://openminds.one/register?aff=2BVEMH5EERND) |
+| JarvisAI.to（实验性适配） | [注册](https://jarvisai.to/register) |
+
+注册页面、资格要求与站点活动以各网站当前显示为准。
+
 ## 主题、统计与导出
 
 - 弹窗支持浅色、深色和跟随系统主题，偏好保存在本机。
